@@ -29,6 +29,28 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
 #rail a,#rail button{width:62px;min-height:58px;border-radius:12px;color:#C9D3E3;text-decoration:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;border:0;background:none;transition:background .15s,color .15s}
 #rail a:hover,#rail button:hover{background:rgba(255,255,255,.08);color:#fff}
 #rail a[aria-current=page]{background:var(--pri);color:#fff}
+/* page transitions: sliding nav pill, directional page slide, staggered entrance */
+#rail a,#rail button{position:relative;z-index:1}
+#navPill{position:absolute;top:0;left:0;width:62px;height:58px;border-radius:12px;background:var(--pri);z-index:0;pointer-events:none;opacity:0;transition:transform .42s cubic-bezier(.22,1,.36,1),opacity .2s}
+#rail.pill a[aria-current=page]{background:none}
+main{view-transition-name:page}
+::view-transition-old(root),::view-transition-new(root){animation:none}
+::view-transition-group(page){animation:none}
+::view-transition-old(page){animation:vt-out .14s cubic-bezier(.4,0,1,1) both}
+::view-transition-new(page){animation:vt-in .4s cubic-bezier(.22,1,.36,1) .12s both}
+html[data-dir=back]::view-transition-old(page){animation-name:vt-out-b}
+html[data-dir=back]::view-transition-new(page){animation-name:vt-in-b}
+@keyframes vt-out{to{opacity:0;transform:translateX(-28px)}}
+@keyframes vt-in{from{opacity:0;transform:translateX(36px)}}
+@keyframes vt-out-b{to{opacity:0;transform:translateX(28px)}}
+@keyframes vt-in-b{from{opacity:0;transform:translateX(-36px)}}
+main.enter{animation:vt-in .38s cubic-bezier(.22,1,.36,1) both}html[data-dir=back] main.enter{animation-name:vt-in-b}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+.stagger .lane,.stagger .grp,.stagger .rows>.row:not(.hd),.stagger .chase,.stagger #gauge{animation:rise .45s cubic-bezier(.22,1,.36,1) both}
+.stagger .lane:nth-child(2),.stagger .grp:nth-of-type(2){animation-delay:.06s}.stagger .lane:nth-child(3),.stagger .grp:nth-of-type(3){animation-delay:.12s}
+.stagger .grp:nth-of-type(n+4){animation-delay:.16s}
+.stagger .rows>.row:nth-child(n+2){animation-delay:calc(.03s * var(--i,1))}
+@media(prefers-reduced-motion:reduce){#navPill{transition:none}main{view-transition-name:none}.stagger *,main.enter{animation:none!important}}
 #rail svg{width:24px;height:24px}
 #themeBtn{margin-top:auto}#aiToggle svg{width:30px;height:30px}
 #aiToggle[aria-expanded=true]{background:rgba(255,255,255,.12)}
@@ -203,7 +225,7 @@ footer input{width:64px;min-height:36px;border:1px solid var(--line);border-radi
   <use href="#rb" transform="rotate(210 16 16)"/><use href="#ra" transform="rotate(240 16 16)"/><use href="#rb" transform="rotate(270 16 16)"/>
   <use href="#ra" transform="rotate(300 16 16)"/><use href="#rb" transform="rotate(330 16 16)"/></g></symbol>
 </defs></svg>
-<nav id="rail" aria-label="Main">
+<nav id="rail" aria-label="Main"><span id="navPill" aria-hidden="true"></span>
   <div class="logo" aria-hidden="true">R&amp;D</div>
   <a href="#dashboard" id="nav-dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Dashboard</a>
   <a href="#tasks" id="nav-tasks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h12M9 12h12M9 18h12"/><path d="M3.5 6l1 1 2-2M3.5 12l1 1 2-2M3.5 18l1 1 2-2"/></svg>All tasks</a>
@@ -318,7 +340,7 @@ function normalise(t){t.updates=Array.isArray(t.updates)?t.updates:[];t.waitingO
 /* ---------- views ---------- */
 let ownerKnown=false;
 const view=()=>location.hash==='#tasks'?'tasks':(location.hash==='#shared'||(!location.hash&&ownerKnown&&!isOwnerV))&&pubOn?'shared':'dashboard';
-function render(){const v=view();$('.acts-top').hidden=v==='shared';$('#nav-shared').hidden=!pubOn;for(const k of['dashboard','tasks','shared']){$('#v-'+k).hidden=k!==v;const a=$('#nav-'+k);v===k?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')}
+function render(){requestAnimationFrame(movePill);const v=view();if(lastV===null)lastV=v;$('.acts-top').hidden=v==='shared';$('#nav-shared').hidden=!pubOn;for(const k of['dashboard','tasks','shared']){$('#v-'+k).hidden=k!==v;const a=$('#nav-'+k);v===k?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')}
   $('#dsd').value=dueSoon;$('#mode').textContent=mode==='db'?'Saved to your private tracker; both pages show the latest data':mode==='local'?'Saved in this browser':'Connecting…';
   $('#projects').innerHTML=[...new Set(tasks.map(t=>t.project).filter(Boolean))].sort().map(p=>`<option value="${esc(p)}">`).join('');
   if(v==='shared'){renderShared();return}renderGauge();v==='dashboard'?renderDash():renderTasks()}
@@ -390,7 +412,17 @@ document.addEventListener('input',e=>{if(e.target.classList?.contains('qr'))e.ta
 for(const id of['#q','#fs','#grp'])$(id).addEventListener('input',renderTasks);
 $('#dsd').addEventListener('change',async()=>{const v=Math.max(1,Math.min(60,+$('#dsd').value||7));dueSoon=v;render();
   if(mode==='db'){schedulePub();try{await col.doc('_settings').set({dueSoonDays:v,...(themePref?{theme:themePref}:{})})}catch(e){viewOnly(e)}}else persistLocal()});
-addEventListener('hashchange',()=>{render();scrollTo(0,0)});
+const VORD={dashboard:0,tasks:1,shared:2};let lastV=null;const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+function movePill(){const r=$('#rail'),a=r.querySelector('a[aria-current=page]'),p=$('#navPill');if(!a||a.hidden||!a.offsetParent){p.style.opacity=0;r.classList.remove('pill');return}
+  p.style.width=a.offsetWidth+'px';p.style.height=a.offsetHeight+'px';p.style.transform=`translate(${a.offsetLeft}px,${a.offsetTop}px)`;p.style.opacity=1;r.classList.add('pill')}
+addEventListener('resize',()=>{const p=$('#navPill');p.style.transition='none';movePill();requestAnimationFrame(()=>p.style.transition='')});
+function staggerIn(){const sec=$('#v-'+view());if(!sec||calm())return;sec.querySelectorAll('.rows').forEach(rs=>[...rs.children].slice(1,16).forEach((r,i)=>r.style.setProperty('--i',i+1)));
+  sec.classList.remove('stagger');void sec.offsetWidth;sec.classList.add('stagger');clearTimeout(sec._st);sec._st=setTimeout(()=>sec.classList.remove('stagger'),1100)}
+addEventListener('hashchange',()=>{const nv=view(),ov=lastV??nv;lastV=nv;const go=()=>{render();scrollTo({top:0,behavior:'instant'})};
+  if(nv===ov||calm()){go();movePill();return}
+  document.documentElement.dataset.dir=(VORD[nv]??0)>=(VORD[ov]??0)?'fwd':'back';movePill();
+  if(document.startViewTransition){document.startViewTransition(()=>{go();staggerIn()})}
+  else{go();const m=$('main');m.classList.remove('enter');void m.offsetWidth;m.classList.add('enter');staggerIn()}});
 
 /* ---------- Claude ---------- */
 let chat=[],busy=false,ctrl=null;const log=$('#log');

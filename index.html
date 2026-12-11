@@ -97,9 +97,10 @@ details.more .list{padding:0 10px 10px}
 .track{flex:1;height:7px;background:var(--track);border-radius:99px;overflow:hidden}
 .fill{height:100%;background:var(--bar);border-radius:99px;transition:width .4s ease}.fill.done{background:var(--grn)}
 .prog span{width:34px;text-align:right}
-.btn{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:0 14px;min-height:44px;transition:.15s}
-.btn:hover{border-color:var(--bar)}
-.btn.p{background:var(--pri);border-color:var(--pri);color:#fff;font-weight:700}.btn.p:hover{background:#1D4596}
+.btn{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:0 14px;min-height:44px;transition:transform .2s cubic-bezier(.22,1,.36,1),box-shadow .2s,background .15s,border-color .15s,color .15s}
+.btn:hover{border-color:var(--bar);transform:translateY(-1px);box-shadow:0 4px 12px rgba(13,38,69,.10)}
+.btn:active{transform:translateY(0) scale(.96);box-shadow:none;transition-duration:.06s}
+.btn.p{background:var(--pri);border-color:var(--pri);color:#fff;font-weight:700}.btn.p:hover{background:#1D4596;box-shadow:0 6px 16px rgba(23,56,125,.28)}
 .btn.d{color:var(--red)}
 /* tasks list */
 .tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px;background:var(--card);padding:12px;border-radius:16px;box-shadow:var(--sh)}
@@ -174,6 +175,17 @@ body.ai #ai{transform:none}
 /* dialog */
 dialog{border:0;border-radius:18px;padding:0;width:min(660px,94vw);background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.3)}
 dialog::backdrop{background:rgba(13,38,69,.5);backdrop-filter:blur(2px)}
+/* dialogs: scale and fade in, fade out; backdrop fades */
+dialog{opacity:0;transform:translateY(10px) scale(.97);transition:opacity .16s ease,transform .16s ease,overlay .16s allow-discrete,display .16s allow-discrete}
+dialog[open]{opacity:1;transform:none;transition:opacity .24s ease,transform .3s cubic-bezier(.22,1,.36,1),overlay .3s allow-discrete,display .3s allow-discrete}
+@starting-style{dialog[open]{opacity:0;transform:translateY(14px) scale(.96)}}
+dialog::backdrop{opacity:0;transition:opacity .2s,overlay .2s allow-discrete,display .2s allow-discrete}
+dialog[open]::backdrop{opacity:1}
+@starting-style{dialog[open]::backdrop{opacity:0}}
+/* top action buttons rise in one after another on page change */
+.acts-top.stagger>.btn{animation:rise .42s cubic-bezier(.22,1,.36,1) both}
+.acts-top.stagger>.btn:nth-child(2){animation-delay:.04s}.acts-top.stagger>.btn:nth-child(3){animation-delay:.08s}.acts-top.stagger>.btn:nth-child(4){animation-delay:.12s}.acts-top.stagger>.btn:nth-child(5){animation-delay:.16s}.acts-top.stagger>.btn:nth-child(6){animation-delay:.2s}
+@media(prefers-reduced-motion:reduce){.btn,.btn:hover,.btn:active{transform:none;transition:background .15s,border-color .15s}dialog,dialog[open],dialog::backdrop{transition:none;transform:none}.acts-top.stagger>.btn{animation:none}}
 dialog form{padding:22px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 dialog h2{margin:0;grid-column:1/-1;font-size:20px}
 dialog label{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--mut)}
@@ -417,7 +429,7 @@ function movePill(){const r=$('#rail'),a=r.querySelector('a[aria-current=page]')
   p.style.width=a.offsetWidth+'px';p.style.height=a.offsetHeight+'px';p.style.transform=`translate(${a.offsetLeft}px,${a.offsetTop}px)`;p.style.opacity=1;r.classList.add('pill')}
 addEventListener('resize',()=>{const p=$('#navPill');p.style.transition='none';movePill();requestAnimationFrame(()=>p.style.transition='')});
 function staggerIn(){const sec=$('#v-'+view());if(!sec||calm())return;sec.querySelectorAll('.rows').forEach(rs=>[...rs.children].slice(1,16).forEach((r,i)=>r.style.setProperty('--i',i+1)));
-  sec.classList.remove('stagger');void sec.offsetWidth;sec.classList.add('stagger');clearTimeout(sec._st);sec._st=setTimeout(()=>sec.classList.remove('stagger'),1100)}
+  const at=$('.acts-top');for(const el of [sec,at]){el.classList.remove('stagger');void el.offsetWidth;el.classList.add('stagger');clearTimeout(el._st);el._st=setTimeout(()=>el.classList.remove('stagger'),1100)}}
 addEventListener('hashchange',()=>{const nv=view(),ov=lastV??nv;lastV=nv;const go=()=>{render();scrollTo({top:0,behavior:'instant'})};
   if(nv===ov||calm()){go();movePill();return}
   document.documentElement.dataset.dir=(VORD[nv]??0)>=(VORD[ov]??0)?'fwd':'back';movePill();

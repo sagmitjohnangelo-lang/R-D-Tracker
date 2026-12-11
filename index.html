@@ -50,6 +50,13 @@ main.enter{animation:vt-in .38s cubic-bezier(.22,1,.36,1) both}html[data-dir=bac
 .stagger .lane:nth-child(2),.stagger .grp:nth-of-type(2){animation-delay:.06s}.stagger .lane:nth-child(3),.stagger .grp:nth-of-type(3){animation-delay:.12s}
 .stagger .grp:nth-of-type(n+4){animation-delay:.16s}
 .stagger .rows>.row:nth-child(n+2){animation-delay:calc(.03s * var(--i,1))}
+/* theme switch: new theme spreads out in a circle from the click point */
+html.vt-theme main{view-transition-name:none}
+html.vt-theme::view-transition-old(root),html.vt-theme::view-transition-new(root){animation:none;mix-blend-mode:normal}
+html.vt-theme::view-transition-new(root){z-index:2}
+#themeBtn.spin svg{animation:tspin .7s cubic-bezier(.22,1,.36,1)}
+@keyframes tspin{from{transform:rotate(-90deg) scale(.6);opacity:.3}}
+@media(prefers-reduced-motion:reduce){#themeBtn.spin svg{animation:none}}
 @media(prefers-reduced-motion:reduce){#navPill{transition:none}main{view-transition-name:none}.stagger *,main.enter{animation:none!important}}
 #rail svg{width:24px;height:24px}
 #themeBtn{margin-top:auto}#aiToggle svg{width:30px;height:30px}
@@ -657,7 +664,15 @@ function paintTheme(){const d=isDark();$('#themeIco').setAttribute('d',d?SUN:MOO
 function setTheme(t,persist=true){themePref=t;applyTheme();if(!persist)return;try{localStorage.setItem('rdtt.theme',t)}catch(e){}
   if(mode==='db'&&col)col.doc('_settings').set({dueSoonDays:dueSoon,theme:t}).catch(()=>{})}
 try{const t=localStorage.getItem('rdtt.theme');if(t==='dark'||t==='light')themePref=t}catch(e){}
-$('#themeBtn').onclick=()=>setTheme(isDark()?'light':'dark');
+$('#themeBtn').onclick=e=>{const next=isDark()?'light':'dark',btn=$('#themeBtn');
+  btn.classList.remove('spin');void btn.offsetWidth;btn.classList.add('spin');
+  if(!document.startViewTransition||calm()){setTheme(next);return}
+  const b=btn.getBoundingClientRect(),x=e.detail?e.clientX:b.left+b.width/2,y=e.detail?e.clientY:b.top+b.height/2,
+    r=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
+  const root=document.documentElement;root.classList.add('vt-theme');
+  const t=document.startViewTransition(()=>setTheme(next));
+  t.ready.then(()=>root.animate({clipPath:[`circle(0px at ${x}px ${y}px)`,`circle(${r}px at ${x}px ${y}px)`]},{duration:700,easing:'cubic-bezier(.4,0,.2,1)',pseudoElement:'::view-transition-new(root)'})).catch(()=>{});
+  t.finished.finally(()=>root.classList.remove('vt-theme'))};
 new MutationObserver(()=>{const r=document.documentElement;if(themePref&&(r.dataset.rdt!==themePref||!r.style.colorScheme))applyTheme()}).observe(document.documentElement,{attributes:true,attributeFilter:['data-rdt','style','class','data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',paintTheme);applyTheme();
 
